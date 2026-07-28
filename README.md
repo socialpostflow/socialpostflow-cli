@@ -10,23 +10,44 @@ A zero-dependency Node.js CLI wrapper around the [Social Post Flow API](https://
 
 ## Pick your install
 
-| Using                                                  | Use this                                                  |
-| ------------------------------------------------------ | --------------------------------------------------------- |
-| **Claude Code, Claude Desktop, ChatGPT Desktop**       | The [MCP server](https://www.socialpostflow.com/documentation/mcp/) (one-click connect, no setup) |
-| **Cursor, Codex, Warp, Cline, OpenCode, other agents** | The skill (see *Install as a skill* below)                |
-| **Shell scripts, CI/CD, your own tooling**             | The CLI (see *Install as a CLI* below)                    |
+| Using                                                  | Use this                                                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| **Claude Code**                                        | The plugin (see *Install as a Claude Code plugin* below) — ships the MCP server pre-wired         |
+| **Claude Desktop, ChatGPT Desktop**                    | The [MCP server](https://www.socialpostflow.com/documentation/mcp/) (one-click connect, no setup) |
+| **Cursor, Codex, Warp, Cline, OpenCode, other agents** | The skill (see *Install as a skill* below)                                                        |
+| **Shell scripts, CI/CD, your own tooling**             | The CLI (see *Install as a CLI* below)                                                            |
 
 You can use the skill and the CLI together. The skill teaches the agent *how* to use Social Post Flow; the CLI is what the agent actually runs.
 
+## Install as a Claude Code plugin
+
+The plugin bundles the MCP server config and a Claude-native skill in one install:
+
+```
+/plugin marketplace add socialpostflow/claude-marketplace
+/plugin install socialpostflow@socialpostflow
+```
+
+Or, once approved in the community marketplace:
+
+```
+/plugin marketplace add anthropics/claude-plugins-community
+/plugin install socialpostflow@claude-community
+```
+
+On first use, Claude Code opens a browser for you to sign in with your Social Post Flow account and approve access — no personal access token needed.
+
+> **Note:** If you install the plugin, don't also add the MCP server manually in Claude Desktop settings — you'll register the same endpoint twice. Pick one.
+
 ## Install as a skill
 
-Adds the Social Post Flow skill to your agent so it can compose and schedule posts in natural language.
+Adds the Social Post Flow skill to your agent so it can compose and schedule posts in natural language. This is the CLI-driven skill (agent shells out to `spf`). Claude Code users should install the plugin above instead — it uses the MCP server, no CLI needed.
 
-**Single-command install (Claude Code):**
+**Single-command install (any agent that reads `~/.claude/skills/`):**
 
 ```bash
 mkdir -p ~/.claude/skills/socialpostflow && \
-  curl -L https://raw.githubusercontent.com/socialpostflow/socialpostflow-cli/main/skills/socialpostflow/SKILL.md \
+  curl -L https://raw.githubusercontent.com/socialpostflow/socialpostflow-cli/main/skills/socialpostflow-cli/SKILL.md \
     -o ~/.claude/skills/socialpostflow/SKILL.md
 ```
 
@@ -46,7 +67,7 @@ Then ask your agent things like:
 >
 > "Queue up these three blog promos across all my channels."
 
-The agent learns from [`SKILL.md`](skills/socialpostflow/SKILL.md), which documents the post types, scheduling model, and common workflows.
+The agent learns from [`skills/socialpostflow-cli/SKILL.md`](skills/socialpostflow-cli/SKILL.md), which documents the post types, scheduling model, and common workflows.
 
 ## Install as a CLI
 
@@ -138,7 +159,7 @@ spf delete 12345
 | `--schedule-type` | `immediate` (default), `queue_end`, `queue_start`, `scheduled`. |
 | `-s, --scheduled-at` | ISO 8601 timestamp (required when `--schedule-type=scheduled`, must be in future). |
 
-See [SKILL.md](skills/socialpostflow/SKILL.md) for the full post-type rules (what each type requires and forbids).
+See [`skills/socialpostflow-cli/SKILL.md`](skills/socialpostflow-cli/SKILL.md) for the full post-type rules (what each type requires and forbids).
 
 ## All output is JSON
 

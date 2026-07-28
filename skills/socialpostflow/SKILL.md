@@ -1,244 +1,137 @@
 ---
 name: socialpostflow
-description: Use this skill when the user wants to publish, schedule, or manage social media posts across multiple networks (Facebook, X, LinkedIn, Instagram, Threads, Pinterest, TikTok, Mastodon, Bluesky, Telegram, Google Business Profiles). Triggers on requests like "schedule a tweet", "post this to all my socials", "share to LinkedIn and Facebook", "queue up a post for tomorrow", or any reference to scheduling/publishing content across networks. Requires the Social Post Flow CLI (this skill) and a valid API token from app.socialpostflow.com.
+description: Use this skill when the user wants to publish, schedule, or manage social media posts across multiple networks (Facebook, X, LinkedIn, Instagram, Threads, Pinterest, TikTok, Mastodon, Bluesky, Telegram, Google Business Profiles). Triggers on requests like "schedule a tweet", "post this to all my socials", "share to LinkedIn and Facebook", "queue up a post for tomorrow", or any reference to scheduling/publishing content across networks. This plugin ships an OAuth-authenticated MCP server, so no API token setup is required — the user approves access in a browser on first use.
 ---
 
-# Social Post Flow Agent Skill
+# Social Post Flow
 
-Schedule and publish social media posts across 12+ networks via the Social Post Flow CLI.
+Schedule and publish social media posts across 12+ networks via the Social Post Flow MCP server.
 
 ## Setup
 
-Before using any other command, ensure the user is authenticated:
+Nothing to configure. This plugin registers an HTTP MCP server at `https://app.socialpostflow.com/mcp`. On first use, Claude Code will open a browser for the user to sign in with their Social Post Flow account and approve access. Tokens are stored by Claude Code and refreshed automatically.
 
-```bash
-spf setup --key <token>
-```
+If the tools ever return an auth error, ask the user to reconnect via `/plugin` → Social Post Flow → Reconnect, or check their subscription at `https://app.socialpostflow.com/billing`.
 
-The user can find their personal access token at `https://app.socialpostflow.com/profile` (under API). Or they can set `SOCIALPOSTFLOW_API_TOKEN` in their environment.
+## Available MCP tools
 
-To verify auth:
+| Tool                | Purpose                                                             |
+| ------------------- | ------------------------------------------------------------------- |
+| `get_user`          | The authenticated user's profile, subscription state, stats.        |
+| `list_profiles`     | Connected social profiles (id, provider, name, connection state).   |
+| `list_posts`        | Posts belonging to the user. Filterable by profile and status.      |
+| `get_post`          | Full detail for a single post by ID.                                |
+| `create_post`       | Create one post (may target multiple profiles at once via `profile_ids`). |
+| `create_bulk_posts` | Create up to 50 posts in one call. Best-effort per item — inspect `errors`. |
+| `update_post`       | Edit a scheduled post. Only works before `status` becomes `posted`. |
+| `delete_post`       | Delete a post. Stops publishing if still scheduled.                 |
 
-```bash
-spf whoami
-```
-
-This returns the user's name, email, subscription state, trial days remaining, and post stats.
+Always call `list_profiles` before creating posts if you don't already know the profile IDs.
 
 ## Mental model
 
-A **profile** in Social Post Flow is one connected social account (e.g. their Facebook page, their X account, their Instagram business profile). Each profile has a unique numeric ID.
+A **profile** is one connected social account (their Facebook page, their X account, etc.). Each profile has a unique numeric `id`.
 
-A **post** belongs to exactly one profile. Publishing the same content to three networks creates three separate post records.
+A **post** belongs to exactly one profile. Publishing the same content to three networks creates three separate post records — this happens automatically when you pass multiple `profile_ids` to `create_post`.
 
-Posts have a **status** lifecycle: `scheduled` → `posted` (or `failed`). `scheduled` is the initial state — the post is in the queue waiting for its scheduled time.
-
-## Listing profiles
-
-```bash
-spf profiles
-```
-
-Returns the user's connected profiles. Each profile includes its `id` (use this when posting), `provider` (e.g. `facebook`, `x`, `linkedin`), `profile_name`, `connected` (boolean — if false, the user needs to reconnect in the web UI), and post counts.
-
-**Filter by what kind of post the profile supports:**
-
-```bash
-spf profiles --post-type text         # Networks that support text/link posts
-spf profiles --post-type story        # Instagram (Stories only)
-spf profiles --post-type pin          # Pinterest only
-spf profiles --post-type tiktok       # TikTok only
-spf profiles --post-type google       # Google Business Profiles only
-```
-
-This filter is critical because not every profile can accept every post type. Always filter first if the user wants to post a specific kind of content.
+Posts have a **status** lifecycle: `scheduled` → `posted` (or `failed`).
 
 ## Creating posts — the rules
 
-Use `spf post` to create posts. You **must** understand the constraints:
+### Required fields
 
-### Required arguments
+- `text` — the post body. Required for every `post_type` except `story` (Stories are image-only).
+- `profile_ids` — array of one or more profile IDs. Each ID gets its own post record.
+- `schedule_type` — one of `immediate`, `queue_end`, `queue_start`, `scheduled`.
+- `scheduled_at` — required only when `schedule_type` is `scheduled`. ISO 8601, must be in the future. Use UTC.
 
-- `-c "text"` — the post body. Required unless `--type story` (Stories are image-only).
-- `-i id1,id2` — comma-separated profile IDs. Each ID becomes its own post.
+### Post types
 
-### Post types and what they need
+| `post_type` | Requires                                | Forbids                          |
+| ----------- | --------------------------------------- | -------------------------------- |
+| `text`      | `text`                                  | `url`                            |
+| `link`      | `text`, `url`                           | `media_urls`                     |
+| `image`     | `text`, `media_urls`                    | `url`                            |
+| `story`     | `media_urls` (text optional)            | `url`, `first_comment`           |
+| `pin`       | `text`, `media_urls`. Optional `url`.   | nothing — pins accept both.      |
+| `tiktok`    | `text`, `media_urls` (video URL)        | `url`, `first_comment`           |
+| `google`    | `text`. Optional `media_urls` and `url`. | `first_comment`                 |
 
-| Type     | Requires                          | Forbids                          |
-|----------|-----------------------------------|----------------------------------|
-| `text`   | `-c`                              | `-u` (URL)                       |
-| `link`   | `-c` and `-u <url>`               | `-m` (media URLs)                |
-| `image`  | `-c` and `-m url1,url2`           | `-u`                             |
-| `story`  | `-m <url>` (text optional)        | `-u`, `--first-comment`          |
-| `pin`    | `-c`, `-m <url>`. Optional `-u`   | nothing — pins accept both       |
-| `tiktok` | `-c` and `-m <video-url>`         | `-u`, `--first-comment`          |
-| `google` | `-c`. Optional `-m` and/or `-u`   | `--first-comment`                |
-
-If you violate these rules, the API returns a 422 validation error with a clear message — don't try to be clever, just pass through what the user asked for.
+If you violate these rules, the API returns a 422 with a clear message. Don't try to be clever, just pass through what the user asked for.
 
 ### Media URLs
 
-`-m` takes public HTTP(S) URLs. Social Post Flow downloads each image server-side, crops it to the right aspect ratio per network, and stores it. **You don't need to upload anything** — just give it URLs to images the agent can already see (e.g. from web search, the user's S3, a content CMS).
+`media_urls` is an array of public HTTP(S) URLs. Social Post Flow downloads each image server-side, crops it to the right aspect ratio per network, and stores it. **You don't need to upload anything** — pass URLs the API can fetch (web search results, the user's S3, a content CMS).
+
+Per-network image caps: Facebook 10, X 4, LinkedIn 20, TikTok 35, Instagram feed 10 (Stories 1), Threads 20, Pinterest 1, Telegram 10, Google 1.
 
 ### Scheduling
 
-The `--schedule-type` flag controls when the post publishes:
-
-- `immediate` (default) — publish at the earliest opportunity. Use this for "post this now".
-- `queue_end` — add to the end of the user's profile queue. Use this for "queue this up".
+- `immediate` (default) — publish as soon as possible (usually 1–2 min).
+- `queue_end` — append to the profile's queue. Use for "queue this up", "schedule these throughout the week".
 - `queue_start` — insert at the front of the queue, bumping everything else later.
-- `scheduled` — publish at a specific time. **Requires** `-s "2026-07-15T14:00:00Z"` (ISO 8601, must be in the future, UTC recommended).
+- `scheduled` — publish at a specific `scheduled_at`. Must be in the future.
 
-The queue model is one of SPF's key features. Each profile has its own queue interval (set per-user, typically every few hours). When the user says "post these throughout the week" or "queue these up", use `queue_end` — don't try to compute timestamps yourself.
+The queue model is key — each profile has its own queue interval (set per user). When the user says "post these throughout the week", use `queue_end`, don't compute timestamps yourself. Timezone comes from `get_user`.
 
-### Examples
+## Bulk creation
 
-**Single profile, text post, publish now:**
+For 2+ posts in one turn, prefer `create_bulk_posts`. It takes a `posts` array (max 50) where each item is a full post payload. Response shape:
 
-```bash
-spf post -c "Excited to announce our new feature!" -i 42
+```json
+{
+    "data":   [ /* SocialPostResource for each successful creation */ ],
+    "errors": [ { "index": 3, "message": "..." } ]
+}
 ```
 
-**Multiple profiles at once:**
+**Best-effort**: a `200` response does NOT mean every item succeeded. Always inspect `errors`. Each entry references its original zero-based index in the input array. Items validate upfront as a batch — if any item fails validation, the whole request returns 422 with `posts.N.field` error keys and nothing is created.
 
-```bash
-spf post -c "Excited to announce our new feature!" -i 42,87,103
-```
-
-**Link post (article share):**
-
-```bash
-spf post -t link -c "Worth reading:" -u "https://example.com/article" -i 42
-```
-
-**Image post:**
-
-```bash
-spf post -t image -c "Behind the scenes today" \
-  -m "https://example.com/photo1.jpg,https://example.com/photo2.jpg" \
-  -i 42,87
-```
-
-**Schedule for a specific time:**
-
-```bash
-spf post -c "Happy Monday!" -i 42 \
-  --schedule-type scheduled \
-  -s "2026-07-20T09:00:00Z"
-```
-
-**Add to the user's queue:**
-
-```bash
-spf post -c "Quick tip..." -i 42 --schedule-type queue_end
-```
-
-**With a first comment (X thread starter, LinkedIn comment, etc.):**
-
-```bash
-spf post -c "Main post text" -i 42 \
-  --first-comment "Reply with extra context..."
-```
-
-First comments are not supported by every network. They will be rejected on Mastodon, TikTok, Telegram, and Google Business Profiles.
-
-## Managing posts
-
-```bash
-spf posts                            # List all posts (last 30 days by default)
-spf posts --status scheduled         # Only scheduled posts
-spf posts --status posted            # Successfully posted
-spf posts --status failed            # Failed to publish — check failure_reason
-spf posts --profile-id 42            # Only posts for one profile
-```
-
-Show a single post:
-
-```bash
-spf show 12345
-```
-
-Delete a post:
-
-```bash
-spf delete 12345
-```
-
-Deleting a scheduled post stops it from publishing. Deleting a posted post removes the record in SPF but does **not** remove the post from the social network (we can't unpublish from the platforms after the fact).
+Use `create_bulk_posts` when queueing a week of posts, importing a campaign, or scheduling a launch sequence. Use plain `create_post` for single-post interactions.
 
 ## Common workflows
 
 ### "Post this to all my socials"
 
-```bash
-# 1. Get the user's profile IDs
-PROFILES=$(spf profiles --post-type text)
-IDS=$(echo "$PROFILES" | jq -r '.data[].id' | paste -sd,)
-
-# 2. Post to all of them
-spf post -c "The content the user wrote" -i "$IDS"
-```
+1. `list_profiles` — gather IDs of profiles that accept the intended `post_type` (many networks only accept certain types).
+2. `create_post` with `profile_ids` being the full list, `post_type: "text"` (or whatever matches), `schedule_type: "immediate"`.
 
 ### "Schedule a week of posts"
 
-When the user has multiple posts to schedule across the week, use `--schedule-type queue_end` rather than computing dates yourself — that lets SPF use the user's configured queue interval and timezone.
-
-```bash
-for content in "Monday tip" "Tuesday wisdom" "Wednesday insight"; do
-    spf post -c "$content" -i 42 --schedule-type queue_end
-done
-```
+1. `list_profiles` to get IDs.
+2. `create_bulk_posts` with one item per intended post, all using `schedule_type: "queue_end"`. Don't compute dates — the queue does that.
 
 ### "Show me what's failing"
 
-```bash
-spf posts --status failed | jq '.data[] | {id, profile_name, failure_reason}'
-```
-
-Common failure reasons include disconnected profiles (the user needs to reconnect), platform-side errors (e.g. X rate limits), or media validation issues (image too small, wrong format).
+`list_posts` with `status: "failed"`. Common causes: disconnected profiles (user must reconnect at `https://app.socialpostflow.com/profiles`), platform rate limits, or media validation issues.
 
 ### "What's posted today?"
 
-```bash
-spf posts --status posted --order-by posted_at --order desc --per-page 50 \
-  | jq '.data[] | select(.posted_at | startswith("'"$(date -u +%Y-%m-%d)"'"))'
-```
+`list_posts` with `status: "posted"`, `order_by: "posted_at"`, `order: "desc"`. Filter client-side by date if needed.
 
-## Important behaviour to know
+### "Edit / cancel that scheduled post"
 
-**The API enforces validation server-side.** Don't try to pre-validate post content — submit and let SPF tell you what's wrong. The error responses are clear and machine-readable.
+`update_post` if the user wants to change content or timing (only works while `status: "scheduled"`).
+`delete_post` to cancel it entirely. Deleting a `posted` post removes SPF's record but does NOT unpublish from the network — call that out to the user.
 
-**One `spf post` call can create multiple posts.** When you pass `-i 42,87,103`, the result is an array of three separate posts. The response is always a collection, never a single post.
+## Important behaviour
 
-**Profile selection matters more than network.** Always look up the profile ID first via `spf profiles`. Don't ask the user "which Facebook account?" — `profiles` shows them all by name and the user can pick.
-
-**Daily limits exist.** The API enforces a per-profile daily post limit. If you hit it, the response includes a clear error message. Surface this to the user; don't retry blindly.
-
-**Scheduled posts must be in the future.** `-s` with a past timestamp fails validation. If the user asks to schedule for "tomorrow at 9am", convert to ISO 8601 UTC carefully — their local timezone is in the `spf whoami` output.
-
-## Output format
-
-Every command outputs JSON. Errors go to stderr with a non-zero exit code and a JSON body:
-
-```json
-{
-  "error": "HTTP 422 from API",
-  "details": { "message": "...", "errors": { "field": ["..."] } }
-}
-```
-
-Use `jq` for parsing. The CLI never colors output, never asks for confirmation, and never paginates interactively — it's designed for agents and scripts.
+- **Server-side validation is authoritative.** Don't pre-validate; submit and surface any 422 message verbatim to the user.
+- **One `create_post` call can create multiple posts.** Passing three `profile_ids` creates three post records. The response is always a collection.
+- **Look up profiles before posting.** Don't ask "which X account?" — call `list_profiles` and let the user pick from the returned names.
+- **Daily per-profile limits exist.** The API enforces a cap; hitting it returns a 429. Surface the message; don't retry.
+- **Scheduled posts must be in the future.** Convert relative times (e.g. "tomorrow at 9am") to ISO 8601 UTC carefully. The user's timezone is in `get_user`.
 
 ## What this skill doesn't do
 
-- Doesn't upload media — `-m` takes public URLs, not local files. If the user has a local image, they need to host it somewhere first (their CMS, S3, etc.).
-- Doesn't do analytics — Social Post Flow doesn't expose post-level metrics via the public API yet.
-- Doesn't connect new social accounts — that's an OAuth flow that needs a browser. Direct the user to `https://app.socialpostflow.com/profiles` to add a new profile.
-- Doesn't do user management — there's one user per API token. Multi-tenancy is handled by the user's separate sub-accounts inside SPF.
+- **Doesn't upload media.** `media_urls` takes public URLs, not local files. If the user has a local image, they need to host it first.
+- **Doesn't do analytics.** Post-level metrics aren't in the public API yet.
+- **Doesn't connect new social accounts.** That's OAuth in a browser — direct the user to `https://app.socialpostflow.com/profiles`.
+- **Doesn't manage users or teams.** One SPF account per MCP connection.
 
 ## More resources
 
 - API reference: https://www.socialpostflow.com/documentation/api/
+- MCP documentation: https://www.socialpostflow.com/documentation/mcp/
 - Product: https://www.socialpostflow.com
-- CLI source: https://github.com/socialpostflow/socialpostflow-cli
-- WordPress plugin (related): https://wordpress.org/plugins/social-post-flow/
+- Source: https://github.com/socialpostflow/socialpostflow-cli

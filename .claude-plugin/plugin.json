@@ -1,23 +1,34 @@
 {
     "name": "socialpostflow",
     "displayName": "Social Post Flow",
-    "version": "0.1.0",
-    "description": "Schedule and publish social media posts across 12+ networks (Facebook, X, LinkedIn, Instagram, Threads, Pinterest, TikTok, Mastodon, Bluesky, Telegram, Google Business). Built on the Social Post Flow API.",
+    "version": "1.0.0",
+    "description": "Schedule and publish social media posts across 12+ networks (Facebook, X, LinkedIn, Instagram, Threads, Pinterest, TikTok, Mastodon, Bluesky, Telegram, Google Business). Ships an OAuth-authenticated MCP server plus a skill that teaches Claude how to use it.",
     "author": {
         "name": "Social Post Flow",
+        "email": "support@socialpostflow.com",
         "url": "https://www.socialpostflow.com"
     },
     "homepage": "https://www.socialpostflow.com",
     "repository": "https://github.com/socialpostflow/socialpostflow-cli",
     "license": "MIT",
-    "skills": [
-        "skills/socialpostflow/SKILL.md"
-    ],
     "keywords": [
         "social-media",
         "social-media-scheduler",
-        "agents",
+        "scheduling",
+        "publishing",
+        "mcp",
         "claude-code",
-        "wordpress"
+        "facebook",
+        "twitter",
+        "x",
+        "linkedin",
+        "instagram",
+        "threads",
+        "pinterest",
+        "tiktok",
+        "mastodon",
+        "bluesky",
+        "telegram",
+        "google-business"
     ]
 }

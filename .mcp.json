@@ -1,0 +1,8 @@
+{
+    "mcpServers": {
+        "socialpostflow": {
+            "type": "http",
+            "url": "https://app.socialpostflow.com/mcp"
+        }
+    }
+}
