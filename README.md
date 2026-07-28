@@ -47,7 +47,7 @@ Adds the Social Post Flow skill to your agent so it can compose and schedule pos
 
 ```bash
 mkdir -p ~/.claude/skills/socialpostflow && \
-  curl -L https://raw.githubusercontent.com/socialpostflow/socialpostflow-cli/main/skills/socialpostflow-cli/SKILL.md \
+  curl -L https://raw.githubusercontent.com/socialpostflow/socialpostflow-cli/main/agent-skill/socialpostflow/SKILL.md \
     -o ~/.claude/skills/socialpostflow/SKILL.md
 ```
 
@@ -67,7 +67,7 @@ Then ask your agent things like:
 >
 > "Queue up these three blog promos across all my channels."
 
-The agent learns from [`skills/socialpostflow-cli/SKILL.md`](skills/socialpostflow-cli/SKILL.md), which documents the post types, scheduling model, and common workflows.
+The agent learns from [`agent-skill/socialpostflow/SKILL.md`](agent-skill/socialpostflow/SKILL.md), which documents the post types, scheduling model, and common workflows.
 
 ## Install as a CLI
 
@@ -159,7 +159,7 @@ spf delete 12345
 | `--schedule-type` | `immediate` (default), `queue_end`, `queue_start`, `scheduled`. |
 | `-s, --scheduled-at` | ISO 8601 timestamp (required when `--schedule-type=scheduled`, must be in future). |
 
-See [`skills/socialpostflow-cli/SKILL.md`](skills/socialpostflow-cli/SKILL.md) for the full post-type rules (what each type requires and forbids).
+See [`agent-skill/socialpostflow/SKILL.md`](agent-skill/socialpostflow/SKILL.md) for the full post-type rules (what each type requires and forbids).
 
 ## All output is JSON
 
