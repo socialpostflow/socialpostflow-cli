@@ -1,7 +1,7 @@
 {
     "name": "socialpostflow",
     "displayName": "Social Post Flow",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Schedule and publish social media posts across 12+ networks (Facebook, X, LinkedIn, Instagram, Threads, Pinterest, TikTok, Mastodon, Bluesky, Telegram, Google Business). Ships an OAuth-authenticated MCP server plus a skill that teaches Claude how to use it.",
     "author": {
         "name": "Social Post Flow",
