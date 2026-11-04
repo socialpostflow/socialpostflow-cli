@@ -1,0 +1,11 @@
+{
+  "name": "social-post-flow",
+  "version": "1.0.0",
+  "description": "Schedule and publish social media posts to 12 networks with Social Post Flow.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "social-post-flow": {
+      "httpUrl": "https://app.socialpostflow.com/mcp"
+    }
+  }
+}
