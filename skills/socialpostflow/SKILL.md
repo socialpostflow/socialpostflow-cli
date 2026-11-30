@@ -54,8 +54,9 @@ Posts have a **status** lifecycle: `scheduled` → `posted` (or `failed`).
 | `image`     | `text`, `media_urls`                    | `url`                            |
 | `story`     | `media_urls` (text optional)            | `url`, `first_comment`           |
 | `pin`       | `text`, `media_urls`. Optional `url`.   | nothing — pins accept both.      |
-| `tiktok`    | `text`, `media_urls` (video URL)        | `url`, `first_comment`           |
 | `google`    | `text`. Optional `media_urls` and `url`. | `first_comment`                 |
+
+TikTok: use `image`, without `first_comment`.
 
 If you violate these rules, the API returns a 422 with a clear message. Don't try to be clever, just pass through what the user asked for.
 

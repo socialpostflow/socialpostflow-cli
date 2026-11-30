@@ -47,7 +47,6 @@ Returns the user's connected profiles. Each profile includes its `id` (use this 
 spf profiles --post-type text         # Networks that support text/link posts
 spf profiles --post-type story        # Instagram (Stories only)
 spf profiles --post-type pin          # Pinterest only
-spf profiles --post-type tiktok       # TikTok only
 spf profiles --post-type google       # Google Business Profiles only
 ```
 
@@ -71,8 +70,9 @@ Use `spf post` to create posts. You **must** understand the constraints:
 | `image`  | `-c` and `-m url1,url2`           | `-u`                             |
 | `story`  | `-m <url>` (text optional)        | `-u`, `--first-comment`          |
 | `pin`    | `-c`, `-m <url>`. Optional `-u`   | nothing — pins accept both       |
-| `tiktok` | `-c` and `-m <video-url>`         | `-u`, `--first-comment`          |
 | `google` | `-c`. Optional `-m` and/or `-u`   | `--first-comment`                |
+
+TikTok: use `image`, without `--first-comment`.
 
 If you violate these rules, the API returns a 422 validation error with a clear message — don't try to be clever, just pass through what the user asked for.
 
@@ -145,11 +145,13 @@ First comments are not supported by every network. They will be rejected on Mast
 ## Managing posts
 
 ```bash
-spf posts                            # List all posts (last 30 days by default)
+spf posts                            # List all posts
 spf posts --status scheduled         # Only scheduled posts
 spf posts --status posted            # Successfully posted
 spf posts --status failed            # Failed to publish — check failure_reason
 spf posts --profile-id 42            # Only posts for one profile
+spf posts --scheduled-from 2026-11-16T00:00:00+08:00 --scheduled-to 2026-11-23T00:00:00+08:00
+                                     # Posts scheduled in a date range e.g. next week
 ```
 
 Show a single post:

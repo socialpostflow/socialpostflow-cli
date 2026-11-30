@@ -10,6 +10,7 @@
  *   spf whoami
  *   spf profiles [--post-type <type>] [--per-page <n>]
  *   spf posts [--status <s>] [--profile-id <id>] [--per-page <n>]
+ *             [--scheduled-from <iso8601>] [--scheduled-to <iso8601>]
  *   spf post -c "text" -i <id,id> [-t <type>] [-m <url,url>] [-u <link>]
  *            [--schedule-type <type>] [-s <iso8601>] [--first-comment "..."]
  *   spf show <post-id>
@@ -253,6 +254,8 @@ async function cmdPosts(flags) {
     const query = {
         status: getFlag(flags, 'status'),
         social_profile_id: getFlag(flags, 'profile-id'),
+        scheduled_from: getFlag(flags, 'scheduled-from'),
+        scheduled_to: getFlag(flags, 'scheduled-to'),
         per_page: getFlag(flags, 'per-page'),
         order_by: getFlag(flags, 'order-by'),
         order: getFlag(flags, 'order'),
@@ -331,12 +334,14 @@ Commands:
            [--order asc|desc]
   posts    [--status <s>]            List posts. status: scheduled|posted|failed.
            [--profile-id <id>]
+           [--scheduled-from <iso8601>] Only posts scheduled at or after this time.
+           [--scheduled-to <iso8601>]   Only posts scheduled before this time.
            [--per-page <n>]
            [--order-by <field>]
            [--order asc|desc]
   post     -c "text"                 Create a post. Required: -c (text, unless
            -i <id,id>                story), -i (one or more profile IDs).
-           [-t <post-type>]          post-type: text|link|image|story|pin|tiktok|google
+           [-t <post-type>]          post-type: text|link|image|story|pin|google
                                      (default: text).
            [-m <url,url>]            Comma-separated public media URLs.
            [-u <link>]               Link URL (required for -t link).

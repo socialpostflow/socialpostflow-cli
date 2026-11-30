@@ -141,7 +141,7 @@ spf delete 12345
 | `spf setup --key <token>` | Verify and store a personal access token. |
 | `spf whoami` | Show the authenticated user's profile, subscription state, and stats. |
 | `spf profiles [--post-type T]` | List connected social profiles. Optionally filter by post type. |
-| `spf posts [--status S] [--profile-id N]` | List posts. Filter by status or profile. |
+| `spf posts [--status S] [--profile-id N] [--scheduled-from T] [--scheduled-to T]` | List posts. Filter by status, profile or scheduled date range (ISO 8601). |
 | `spf post -c "..." -i id1,id2 [options]` | Create a post (see options below). |
 | `spf show <post-id>` | Show details of a single post. |
 | `spf delete <post-id>` | Delete a post. Stops it publishing if scheduled. |
@@ -152,7 +152,7 @@ spf delete 12345
 |------|-------------|
 | `-c, --content` | Post text. Required unless `--type story`. |
 | `-i, --profile-ids` | Comma-separated profile IDs (required). |
-| `-t, --type` | Post type: `text` (default), `link`, `image`, `story`, `pin`, `tiktok`, `google`. |
+| `-t, --type` | Post type: `text` (default), `link`, `image`, `story`, `pin`, `google`. Use `image` for TikTok. |
 | `-m, --media` | Comma-separated public image/video URLs. |
 | `-u, --url` | URL to attach (required for `--type link`). |
 | `--first-comment` | First-comment text. Not supported on Mastodon, TikTok, Telegram, Google. |
@@ -193,7 +193,7 @@ See [`examples/`](examples/) for shell scripts demonstrating common workflows:
 
 **"HTTP 401 from API"** — Your token is invalid. Get a valid token from https://app.socialpostflow.com/profile.
 
-**"HTTP 422 from API"** — Validation error. The `details` payload tells you which field failed. Common causes: invalid `post_type`/`schedule_type` combination, scheduled time in the past, missing required `media_urls` for image/story/pin/tiktok posts.
+**"HTTP 422 from API"** — Validation error. The `details` payload tells you which field failed. Common causes: invalid `post_type`/`schedule_type` combination, scheduled time in the past, missing required `media_urls` for image/story/pin posts.
 
 **"HTTP 429 from API"** — Daily post limit reached for that profile. The user needs to wait or upgrade their plan.
 
